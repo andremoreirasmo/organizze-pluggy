@@ -52,6 +52,7 @@ import {
   installmentSeriesAmountCents,
   parseDateOnly,
   remainingInstallments,
+  resolveInstallmentOverride,
   scoreMatch,
   toAmountCents,
   toOrganizzeAmountCents,
@@ -558,6 +559,8 @@ export class ReconciliationService {
       paid?: boolean;
       amountCents?: number;
       tags?: string[];
+      installmentNumber?: number;
+      totalInstallments?: number;
     },
   ) {
     const perf = startPerf(`import ${pluggyTxId}`);
@@ -567,7 +570,20 @@ export class ReconciliationService {
       body.to,
     );
     perf.mark('resolvePending');
-    const pluggy = queueItem.pluggy;
+    const installments = resolveInstallmentOverride(queueItem.pluggy, {
+      installmentNumber: body.installmentNumber,
+      totalInstallments: body.totalInstallments,
+    });
+    if (!installments.ok) {
+      throw new BadRequestException(installments.message);
+    }
+    // Installments typed by the user win over Open Finance for the series,
+    // description and decision snapshot.
+    const pluggy: QueuePluggyTransaction = {
+      ...queueItem.pluggy,
+      installmentNumber: installments.installmentNumber,
+      totalInstallments: installments.totalInstallments,
+    };
     const notes = this.organizze.appendPluggyMarker(null, pluggyTxId);
     const amountCents =
       body.amountCents !== undefined

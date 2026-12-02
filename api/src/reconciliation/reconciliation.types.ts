@@ -205,6 +205,56 @@ export function remainingInstallments(
   return total - current + 1;
 }
 
+export const MAX_MANUAL_INSTALLMENTS = 48;
+
+/**
+ * Installment info typed by the user on create, falling back to Open Finance.
+ * Returns an error message when the override is inconsistent.
+ */
+export function resolveInstallmentOverride(
+  pluggy: {
+    installmentNumber: number | null;
+    totalInstallments: number | null;
+  },
+  override: { installmentNumber?: number; totalInstallments?: number },
+):
+  | {
+      ok: true;
+      installmentNumber: number | null;
+      totalInstallments: number | null;
+    }
+  | { ok: false; message: string } {
+  if (
+    override.installmentNumber === undefined &&
+    override.totalInstallments === undefined
+  ) {
+    return {
+      ok: true,
+      installmentNumber: pluggy.installmentNumber,
+      totalInstallments: pluggy.totalInstallments,
+    };
+  }
+  const total = override.totalInstallments ?? pluggy.totalInstallments ?? 1;
+  const current = override.installmentNumber ?? pluggy.installmentNumber ?? 1;
+  if (
+    !Number.isInteger(total) ||
+    total < 1 ||
+    total > MAX_MANUAL_INSTALLMENTS
+  ) {
+    return {
+      ok: false,
+      message: `Total de parcelas deve ser entre 1 e ${MAX_MANUAL_INSTALLMENTS}`,
+    };
+  }
+  if (!Number.isInteger(current) || current < 1 || current > total) {
+    return {
+      ok: false,
+      message: 'Parcela atual deve ser entre 1 e o total de parcelas',
+    };
+  }
+  return { ok: true, installmentNumber: current, totalInstallments: total };
+}
+
 /**
  * Organizze treats `amount_cents` on a create with `installments_attributes`
  * as the series total and splits it across the parcels. Open Finance gives us
@@ -239,7 +289,9 @@ export function descriptionSimilarity(a: string, b: string): number {
     return 0.85;
   }
 
-  const leftTokens = new Set(left.split(' ').filter((token) => token.length > 2));
+  const leftTokens = new Set(
+    left.split(' ').filter((token) => token.length > 2),
+  );
   const rightTokens = new Set(
     right.split(' ').filter((token) => token.length > 2),
   );

@@ -1263,6 +1263,41 @@
   color: #027a48;
 }
 
+.create-installments {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  background: var(--oz-surface-2);
+  border: 1px solid var(--oz-border);
+}
+
+.settings-form label.create-installments-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+}
+
+.settings-form .create-installments-toggle input {
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--oz-green);
+  flex-shrink: 0;
+}
+
+.create-installments-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.create-installments .field-hint {
+  margin-top: 0;
+}
+
 .recon-hero {
   flex-direction: column;
   align-items: stretch;

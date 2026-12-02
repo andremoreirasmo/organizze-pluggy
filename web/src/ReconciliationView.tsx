@@ -623,6 +623,47 @@ function remainingInstallments(
   return total - current + 1
 }
 
+const MAX_MANUAL_INSTALLMENTS = 48
+
+type CreateInstallmentsForm = {
+  enabled: boolean
+  current: string
+  total: string
+}
+
+function initialInstallmentsForm(
+  pluggy: QueuePluggyTransaction,
+): CreateInstallmentsForm {
+  const total = pluggy.totalInstallments ?? 0
+  return {
+    enabled: total > 1,
+    current: String(pluggy.installmentNumber ?? 1),
+    total: total > 1 ? String(total) : '2',
+  }
+}
+
+/** Installments to send on create; null when the typed values are invalid. */
+function resolveInstallmentsForm(
+  form: CreateInstallmentsForm,
+): { installmentNumber: number; totalInstallments: number } | null {
+  if (!form.enabled) {
+    return { installmentNumber: 1, totalInstallments: 1 }
+  }
+  const current = Number(form.current)
+  const total = Number(form.total)
+  if (
+    !Number.isInteger(current) ||
+    !Number.isInteger(total) ||
+    total < 2 ||
+    total > MAX_MANUAL_INSTALLMENTS ||
+    current < 1 ||
+    current > total
+  ) {
+    return null
+  }
+  return { installmentNumber: current, totalInstallments: total }
+}
+
 function isInstallmentSeriesCreate(pluggy: QueuePluggyTransaction): boolean {
   return (
     pluggy.kind === 'credit_purchase' &&
@@ -767,6 +808,12 @@ export function ReconciliationView({
   )
   const [importCategoryId, setImportCategoryId] = useState('')
   const [importTags, setImportTags] = useState<string[]>([])
+  const [importInstallments, setImportInstallments] =
+    useState<CreateInstallmentsForm>({
+      enabled: false,
+      current: '1',
+      total: '2',
+    })
   const [organizzeTags, setOrganizzeTags] = useState<TagOption[]>([])
   const [organizzeTagsLoaded, setOrganizzeTagsLoaded] = useState(false)
   const [invoiceCardId, setInvoiceCardId] = useState('')
@@ -936,15 +983,18 @@ export function ReconciliationView({
     createItem && isInvoicePaymentItem(createItem.pluggy),
   )
 
-  const createIsInstallmentSeries = Boolean(
-    createItem && isInstallmentSeriesCreate(createItem.pluggy),
-  )
-  const createSeriesRemaining = createItem
+  const createIsCardPurchase = createItem?.pluggy.kind === 'credit_purchase'
+  const createInstallments = createIsCardPurchase
+    ? resolveInstallmentsForm(importInstallments)
+    : null
+  const createSeriesRemaining = createInstallments
     ? remainingInstallments(
-        createItem.pluggy.installmentNumber,
-        createItem.pluggy.totalInstallments,
+        createInstallments.installmentNumber,
+        createInstallments.totalInstallments,
       )
     : 0
+  const createIsInstallmentSeries =
+    createIsCardPurchase && createSeriesRemaining > 1
 
   const loadQueue = useCallback(
     async (options?: { silent?: boolean }) => {
@@ -1353,6 +1403,7 @@ export function ReconciliationView({
         : item.pluggy.organizzeAmountCents,
     )
     applyHistoryDefaults(item, fromSuggestion)
+    setImportInstallments(initialInstallmentsForm(item.pluggy))
     setInvoiceCardId('')
     setInvoiceId('')
     setInvoicePaymentAccountId(
@@ -1666,6 +1717,16 @@ export function ReconciliationView({
       onError('Selecione a fatura do cartão')
       return
     }
+    const installments =
+      item.pluggy.kind === 'credit_purchase'
+        ? resolveInstallmentsForm(importInstallments)
+        : null
+    if (item.pluggy.kind === 'credit_purchase' && !installments) {
+      onError(
+        `Parcelas inválidas: total entre 2 e ${MAX_MANUAL_INSTALLMENTS} e parcela atual até o total`,
+      )
+      return
+    }
     setAction({
       pluggyId: item.pluggy.id,
       kind: 'import',
@@ -1690,6 +1751,10 @@ export function ReconciliationView({
       if (item.pluggy.kind === 'credit_purchase') {
         body.creditCardId = item.pluggy.mappedOrganizzeTargetId
         body.creditCardInvoiceId = Number(invoiceId)
+        if (installments) {
+          body.installmentNumber = installments.installmentNumber
+          body.totalInstallments = installments.totalInstallments
+        }
       }
 
       await apiFetch(`/api/reconciliation/${item.pluggy.id}/import`, {
@@ -2707,14 +2772,13 @@ export function ReconciliationView({
                         </strong>
                       </div>
                     ) : null}
-                    {createIsInstallmentSeries ? (
+                    {createIsInstallmentSeries && createInstallments ? (
                       <div className="create-destination-row">
                         <span>Parcelas no Organizze</span>
                         <strong>
-                          {createSeriesRemaining}x a partir desta
-                          {installmentLabel(createItem.pluggy)
-                            ? ` (${installmentLabel(createItem.pluggy)})`
-                            : ''}
+                          {createSeriesRemaining}x a partir desta (Parcela{' '}
+                          {createInstallments.installmentNumber}/
+                          {createInstallments.totalInstallments})
                         </strong>
                       </div>
                     ) : null}
@@ -2794,6 +2858,70 @@ export function ReconciliationView({
                   onChangeCents={setImportAmountCents}
                 />
               </label>
+
+              {createIsCardPurchase ? (
+                <div className="create-installments">
+                  <label className="create-installments-toggle">
+                    <input
+                      type="checkbox"
+                      checked={importInstallments.enabled}
+                      disabled={modalBusy}
+                      onChange={(event) =>
+                        setImportInstallments((current) => ({
+                          ...current,
+                          enabled: event.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Compra parcelada</span>
+                  </label>
+                  {importInstallments.enabled ? (
+                    <>
+                      <div className="create-installments-fields">
+                        <label>
+                          Parcela atual
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={MAX_MANUAL_INSTALLMENTS}
+                            value={importInstallments.current}
+                            disabled={modalBusy}
+                            onChange={(event) =>
+                              setImportInstallments((current) => ({
+                                ...current,
+                                current: event.target.value,
+                              }))
+                            }
+                          />
+                        </label>
+                        <label>
+                          Total de parcelas
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={2}
+                            max={MAX_MANUAL_INSTALLMENTS}
+                            value={importInstallments.total}
+                            disabled={modalBusy}
+                            onChange={(event) =>
+                              setImportInstallments((current) => ({
+                                ...current,
+                                total: event.target.value,
+                              }))
+                            }
+                          />
+                        </label>
+                      </div>
+                      <small className="field-hint">
+                        {createInstallments && importAmountCents
+                          ? `Valor acima = parcela. Cria ${createSeriesRemaining}x de ${formatBRL(Math.abs(importAmountCents))} · total ${formatBRL(Math.abs(importAmountCents) * createInstallments.totalInstallments)}`
+                          : `Total entre 2 e ${MAX_MANUAL_INSTALLMENTS}, parcela atual até o total.`}
+                      </small>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
 
               {createIsTransfer ? (
                 <label>

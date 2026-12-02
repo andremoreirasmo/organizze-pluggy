@@ -16,12 +16,14 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ReconciliationService } from './reconciliation.service';
+import { MAX_MANUAL_INSTALLMENTS } from './reconciliation.types';
 
 class DateRangeDto {
   @IsString()
@@ -93,6 +95,22 @@ class ImportDto extends DateRangeDto {
   @Type(() => Number)
   @IsInt()
   amountCents?: number;
+
+  /** Parcela atual informada pelo usuário (substitui a do Open Finance). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_MANUAL_INSTALLMENTS)
+  installmentNumber?: number;
+
+  /** Total de parcelas informado pelo usuário (substitui o do Open Finance). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_MANUAL_INSTALLMENTS)
+  totalInstallments?: number;
 
   /** Tag names to attach on create (Organizze creates missing ones). */
   @IsOptional()

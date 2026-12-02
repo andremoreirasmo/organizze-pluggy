@@ -2,7 +2,53 @@ import {
   installmentSeriesAmountCents,
   isInstallmentPurchase,
   remainingInstallments,
+  resolveInstallmentOverride,
 } from './reconciliation.types';
+
+describe('resolveInstallmentOverride', () => {
+  const noOf = { installmentNumber: null, totalInstallments: null };
+
+  it('keeps Open Finance values when nothing is typed', () => {
+    expect(
+      resolveInstallmentOverride(
+        { installmentNumber: 2, totalInstallments: 5 },
+        {},
+      ),
+    ).toEqual({ ok: true, installmentNumber: 2, totalInstallments: 5 });
+  });
+
+  it('turns a single purchase into a series from parcel 1', () => {
+    expect(resolveInstallmentOverride(noOf, { totalInstallments: 2 })).toEqual({
+      ok: true,
+      installmentNumber: 1,
+      totalInstallments: 2,
+    });
+  });
+
+  it('accepts a later current parcel', () => {
+    expect(
+      resolveInstallmentOverride(noOf, {
+        installmentNumber: 3,
+        totalInstallments: 10,
+      }),
+    ).toEqual({ ok: true, installmentNumber: 3, totalInstallments: 10 });
+  });
+
+  it('rejects current above total and out-of-range totals', () => {
+    expect(
+      resolveInstallmentOverride(noOf, {
+        installmentNumber: 4,
+        totalInstallments: 3,
+      }).ok,
+    ).toBe(false);
+    expect(resolveInstallmentOverride(noOf, { totalInstallments: 49 }).ok).toBe(
+      false,
+    );
+    expect(resolveInstallmentOverride(noOf, { totalInstallments: 0 }).ok).toBe(
+      false,
+    );
+  });
+});
 
 describe('installmentSeriesAmountCents', () => {
   it('multiplies the parcel by the series length so Organizze splits back to the parcel', () => {
