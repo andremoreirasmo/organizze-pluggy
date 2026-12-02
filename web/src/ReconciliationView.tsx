@@ -1308,7 +1308,10 @@ export function ReconciliationView({
     }
   }, [apiFetch, organizzeTagsLoaded])
 
-  const applyHistoryDefaults = (item: ReconciliationQueueItem) => {
+  const applyHistoryDefaults = (
+    item: ReconciliationQueueItem,
+    useSuggestedDescription: boolean,
+  ) => {
     const hint = item.historySuggestion
     if (!hint) {
       setImportCategoryId('')
@@ -1320,6 +1323,7 @@ export function ReconciliationView({
     )
     setImportTags(hint.tags)
     if (
+      useSuggestedDescription &&
       hint.suggestedOrganizzeDescription &&
       !isSamePersonTransfer(item.pluggy)
     ) {
@@ -1327,7 +1331,12 @@ export function ReconciliationView({
     }
   }
 
-  const openCreateModal = (item: ReconciliationQueueItem) => {
+  /** `fromSuggestion`: "Criar assim" keeps the suggested Organizze description;
+   * plain "Criar lançamento" starts from the bank description. */
+  const openCreateModal = (
+    item: ReconciliationQueueItem,
+    fromSuggestion: boolean,
+  ) => {
     if (isInvoicePaymentItem(item.pluggy)) {
       openInvoicePaymentModal(item)
       return
@@ -1343,7 +1352,7 @@ export function ReconciliationView({
         ? Math.abs(item.pluggy.organizzeAmountCents)
         : item.pluggy.organizzeAmountCents,
     )
-    applyHistoryDefaults(item)
+    applyHistoryDefaults(item, fromSuggestion)
     setInvoiceCardId('')
     setInvoiceId('')
     setInvoicePaymentAccountId(
@@ -2258,7 +2267,7 @@ export function ReconciliationView({
                         type="button"
                         className="btn"
                         disabled={anyBusy}
-                        onClick={() => openCreateModal(item)}
+                        onClick={() => openCreateModal(item, true)}
                       >
                         Criar assim
                       </button>
@@ -2466,7 +2475,7 @@ export function ReconciliationView({
                         type="button"
                         className="btn ghost"
                         disabled={anyBusy}
-                        onClick={() => openCreateModal(item)}
+                        onClick={() => openCreateModal(item, false)}
                       >
                         {isSamePersonTransfer(item.pluggy)
                           ? 'Transferir entre contas'

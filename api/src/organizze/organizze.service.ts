@@ -25,6 +25,10 @@ import {
 } from './organizze-cashflow';
 import { TAG_NAME_MAX_LEN } from './organizze-tags';
 import {
+  invoiceListWindow,
+  todayIsoSaoPaulo,
+} from './organizze-invoice-window';
+import {
   appendPluggyMarker,
   extractPluggyIds,
   notesContainPluggyId,
@@ -649,8 +653,10 @@ export class OrganizzeService {
   }
 
   listInvoices(creditCardId: number): Promise<OrganizzeInvoice[]> {
+    const { startDate, endDate } = invoiceListWindow(todayIsoSaoPaulo());
     return this.request<OrganizzeInvoice[]>(
       `/credit_cards/${creditCardId}/invoices`,
+      { query: { start_date: startDate, end_date: endDate } },
     );
   }
 
