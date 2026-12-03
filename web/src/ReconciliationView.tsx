@@ -16,6 +16,7 @@ import { CardLendModal } from './CardLendModal'
 import { MoneyInput } from './MoneyInput.tsx'
 import { MonthNavigator } from './MonthNavigator'
 import { formatBrlFromCents } from './moneyMask'
+import { pickInvoiceForPayment } from './invoicePaymentPick'
 import { PullToRefresh } from './PullToRefresh'
 import {
   monthParamForUrl,
@@ -1298,16 +1299,20 @@ export function ReconciliationView({
       let bestCardId: number | null = null
       let bestInvoiceId: number | null = null
 
-      for (const card of creditCards) {
-        const invoices = await loadInvoices(card.id)
-        const byAmount = invoices.find(
-          (invoice) => Math.abs(invoice.balance_cents) === targetAmount,
-        )
-        if (byAmount) {
-          bestCardId = card.id
-          bestInvoiceId = byAmount.id
-          break
-        }
+      const cardInvoices = await Promise.all(
+        creditCards.map(async (card) => ({
+          cardId: card.id,
+          invoices: await loadInvoices(card.id),
+        })),
+      )
+      const picked = pickInvoiceForPayment(
+        cardInvoices,
+        referenceDate,
+        targetAmount,
+      )
+      if (picked) {
+        bestCardId = picked.cardId
+        bestInvoiceId = picked.invoiceId
       }
 
       if (bestCardId == null && creditCards.length === 1) {
