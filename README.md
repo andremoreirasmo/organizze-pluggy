@@ -245,7 +245,7 @@ Custos (para ficar no free tier):
 
 - **Secret Manager** guarda só o que é segredo de verdade: `DATABASE_URL`, `SESSION_SECRET`, `ORGANIZZE_EMAIL`, `ORGANIZZE_API_TOKEN`, `PLUGGY_CLIENT_SECRET` (6 versões ativas são grátis). Ao trocar um valor, destrua a versão antiga (`gcloud secrets versions destroy`).
 - `GOOGLE_CLIENT_ID`, `GOOGLE_ALLOWED_EMAILS`, `ORGANIZZE_USER_AGENT` e `PLUGGY_CLIENT_ID` ficam como env vars comuns no serviço Cloud Run (o deploy do CI é só de imagem e mantém env/secrets).
-- **Artifact Registry** `cloud-run-source-deploy` tem política de limpeza: mantém as 5 imagens mais recentes de cada pacote e apaga as demais com mais de 1 dia.
+- **Artifact Registry** `cloud-run-source-deploy` tem política de limpeza: mantém só a imagem mais recente de cada pacote e apaga as demais com mais de 1 dia (sem rollback por imagem antiga; para voltar, faça revert e push). O repositório `gcr.io` (us) é do serviço `brazuca-rd` e não entra nessa limpeza.
 
 Depois do deploy:
 
